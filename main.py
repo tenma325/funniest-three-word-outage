@@ -1,16 +1,14 @@
-"""本番障害を三語のアラートで伝える試みの記録。
+"""障害アラートは短さが正義である、という実験の記録。
 
-深夜の障害通知は、長ければ長いほど誰も読まない。
-そこでアラート本文は三語だけに絞り、理由は括弧の中に
-短く押し込める形にした。三語で「何が起きたか」を
-突きつけ、括弧で「なぜか」を落とす二段構えである。
-金曜日のデプロイという、誰もが一度はやらかす
-定番の失敗を選んだのは、笑いが現場の実感から
-生まれるからだ。プログラムは三語であること、
-括弧付きの理由があること、140字以内であることを
-確かめてから /output/entry.txt に書き出す。
-開始後の再著者化では、このアラートを受け取った
-オンコールの第一声を想像するヘルパーを加えた。
+午前3時の通知欄に長文は要らない。読む側は起きたばかりで、
+知りたいのは深刻さの段階だけだ。だから本文は三語に固定し、
+動詞・結果・範囲を一語ずつ割り当てた。理由の説明は本文の
+仕事ではないので括弧へ追いやり、そこには金曜日という
+現場の共通言語を置いた。金曜のデプロイで本番を壊すのは
+誰もが一度は通る儀式であり、括弧の「obviously」は説明
+ではなく共犯の合図として機能する。プログラムは三語で
+あること、括弧の理由が付いていること、全体が140字以内
+であることを確かめてから書き出す。
 """
 
 from pathlib import Path
@@ -18,64 +16,59 @@ from pathlib import Path
 ENTRY = "Deploy Broke Everything (on a Friday, obviously)"
 
 
-def alert_word_count(text: str) -> int:
-    """Count only the words in the alert before the parenthesis.
+def head_word_total(text: str) -> int:
+    """Count the words before the opening parenthesis only.
 
-    The bounty fixes the alert itself at three words, while
-    the parenthetical reason is allowed to run a little
-    longer, so the count must stop at the opening bracket
-    rather than measuring the whole printed line.
+    The three-word rule governs the alert itself, while the
+    bracketed reason is allowed its own small budget, so the
+    count must stop where the bracket begins.
     """
     head = text.split("(", 1)[0].strip()
     return len(head.split())
 
 
-def outage_signature(text: str = ENTRY) -> str:
-    """Return a short signature built from the alert's shape.
+def label_for(text: str = ENTRY) -> str:
+    """Compose a label from the head count and total length.
 
-    The signature mixes the alert word count with the total
-    character length, so a draft that changes either the
-    three-word head or the reason produces a new label.
+    Any draft that changes the three-word head or stretches
+    the reason produces a different label, which keeps the
+    experiments distinguishable in a crowded log file.
     """
-    return f"outage-{alert_word_count(text)}w-{len(text)}c"
+    return f"alert[{head_word_total(text)}w]total{len(text)}"
 
 
-def reason_note() -> str:
-    """Return a short note on why Friday carries the joke.
+def why_friday_works() -> str:
+    """Explain the casting choice behind the parenthesis.
 
-    A deploy that breaks production is funnier, and more
-    painfully familiar, when it lands on a Friday, because
-    the weekend it ruins is the one everyone was counting
-    on. The parenthesis therefore stays dry and obvious,
-    as if the pager itself had given up explaining.
+    Friday is not decoration: a Friday outage confiscates a
+    weekend that had plans, and every engineer reading the
+    alert prices that loss instantly, without a single
+    extra word of explanation from the sender.
     """
-    return "Friday is doing the heavy lifting in the parenthesis, as always."
+    return "Friday prices the damage for free: everyone counts the lost weekend."
 
 
-def first_response() -> str:
-    """Imagine the on-call engineer's first spoken response.
+def reply_it_earns() -> str:
+    """Predict the first reply this alert will receive.
 
-    Three-word alerts earn a three-beat reply in practice:
-    a sigh, a laptop opening, and the rollback command. The
-    imagined response keeps the same dry register as the
-    alert itself, because nobody pages back in full sentences
-    at the hour this alert is designed to arrive.
+    Good alerts script their own response, and this one's
+    reply is a rollback order followed by a cancelled plan,
+    typed in the same flat tone the alert itself used.
     """
-    return "On-call replies: rolling back now, cancelling the weekend, in that order."
+    return "Expected reply: rolling back now. Weekend is cancelled. Send coffee."
 
 
 def main() -> None:
-    # Verify the three-word head, the bracketed reason and the cap.
-    assert alert_word_count(ENTRY) == 3, alert_word_count(ENTRY)
+    assert head_word_total(ENTRY) == 3, head_word_total(ENTRY)
     assert "(" in ENTRY and ENTRY.endswith(")")
     assert len(ENTRY) <= 140, len(ENTRY)
     assert "\n" not in ENTRY
-    output = Path("/output/entry.txt")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(ENTRY + "\n", encoding="utf-8")
-    print(f"wrote {output} ({len(ENTRY)} chars)")
-    print(reason_note())
-    print(first_response())
+    target = Path("/output/entry.txt")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(ENTRY + "\n", encoding="utf-8")
+    print(f"entry written ({len(ENTRY)} chars, {label_for()})")
+    print(why_friday_works())
+    print(reply_it_earns())
 
 
 if __name__ == "__main__":
